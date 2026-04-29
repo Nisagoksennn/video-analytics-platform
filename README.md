@@ -1,33 +1,53 @@
 # Video Analytics Platform
 
-An asynchronous video analytics platform that accepts uploaded videos, processes them in background jobs, extracts frames, detects motion and objects, generates timeline-based events, and manages processed artifacts with automated cleanup policies.
+An asynchronous video intelligence platform for real MP4 footage. The app uploads videos, processes them in background jobs, analyzes picture and sound, extracts speech into subtitle-style transcript segments, and presents the results in a clean operator dashboard.
 
-This project intentionally does not claim realtime processing. The core architecture is uploaded-video, asynchronous batch-style analytics.
+The platform is built for uploaded-video analysis, not realtime webcam streaming.
 
-## What It Does
+## Features
 
-- Uploads MP4 videos through a FastAPI endpoint
-- Stores uploaded videos on local disk
-- Creates background processing jobs with Celery and Redis
-- Extracts video metadata with OpenCV
-- Samples frames with configurable processing profiles
-- Detects motion with OpenCV background subtraction
-- Detects objects with a built-in OpenCV fallback and optionally runs YOLO inference when a model path is configured
-- Persists detections, events, snapshots, jobs, metrics, and zones in PostgreSQL
-- Shows video playback, job progress, job history, event timeline, detection list, filters, and snapshot previews in React
-- Supports rectangle zone definitions and emits `ZONE_ENTERED` / `ZONE_EXITED` events
-- Emits `HIGH_ACTIVITY_WINDOW` events when activity density crosses the configured threshold
-- Cleans temporary artifacts and orphan snapshots with scheduled and manual cleanup flows
+- Upload MP4 videos and queue background analysis jobs
+- Review video playback, metadata, job progress, job history, and processing metrics
+- Detect motion, person/object candidates, high-activity windows, and zone activity
+- Analyze audio activity, silence, and loud peaks with ffmpeg
+- Transcribe speech with faster-whisper and display timestamped transcript segments
+- Inspect timeline events with confidence scores and snapshot previews
+- Filter timeline results by event type, label, and confidence
+- Browse frame-level detections through per-label tabs
+- Create rectangle zones for area-based events
+- Generate storage reports and run cleanup for processing artifacts
+
+## Screenshots
+
+### Dashboard Overview
+
+![Dashboard overview](docs/screenshots/hero-overview.png)
+
+### Video Detail
+
+![Video detail](docs/screenshots/video-detail.png)
+
+### Timeline Events
+
+![Timeline events](docs/screenshots/timeline-events.png)
+
+### Transcript, Zones, And Storage
+
+![Transcript, zones, and storage](docs/screenshots/transcript-zones-storage.png)
+
+### Detection List
+
+![Detection list](docs/screenshots/detection-list.png)
 
 ## Architecture
 
-- `apps/api`: FastAPI service for uploads, metadata, jobs, events, detections, zones, storage reports, and cleanup
-- `apps/worker`: Celery worker and scheduler for video processing and cleanup
-- `apps/web`: React + Vite dashboard for upload, playback, timeline, zones, and storage operations
+- `apps/api`: FastAPI service for uploads, videos, jobs, events, detections, transcripts, zones, and storage operations
+- `apps/worker`: Celery worker and scheduler for video processing, audio analysis, transcription, snapshots, and cleanup
+- `apps/web`: React + Vite dashboard for upload, playback, analysis review, transcript, zones, and storage controls
 - `infra/postgres/init`: PostgreSQL schema bootstrap
 - `storage/uploads`: uploaded videos
 - `storage/snapshots`: event snapshots
-- `storage/temp`: temporary frame artifacts
+- `storage/temp`: temporary processing artifacts
 
 ## Stack
 
@@ -36,7 +56,8 @@ This project intentionally does not claim realtime processing. The core architec
 - Redis
 - PostgreSQL
 - OpenCV
-- Optional YOLO via OpenCV DNN
+- ffmpeg
+- faster-whisper
 - React + Vite
 - Docker Compose
 
@@ -67,12 +88,9 @@ python scripts/create_demo_video.py
 docker compose up --build
 ```
 
-3. Upload `storage/demo/demo-motion.mp4` in the UI.
-4. Watch the job move through `PROCESSING` and `COMPLETED`.
-5. Open the selected video detail panel.
-6. Inspect timeline events and snapshots.
-7. Create a rectangle zone, then upload/process another demo video to generate zone events.
-8. Refresh storage report and run cleanup from the UI.
+3. Upload `storage/demo/demo-motion.mp4` or another MP4 in the web UI.
+4. Wait for the analysis job to complete.
+5. Review the video detail, timeline events, transcript, snapshots, detections, zones, and storage report.
 
 ## API Highlights
 
@@ -80,19 +98,22 @@ docker compose up --build
 - `GET /api/videos`
 - `GET /api/videos/{video_id}`
 - `GET /api/videos/{video_id}/jobs`
-- `GET /api/jobs/{job_id}`
-- `POST /api/jobs/{job_id}/cancel`
-- `POST /api/videos/{video_id}/reprocess`
-- `GET /api/jobs/{job_id}/metrics`
 - `GET /api/videos/{video_id}/events`
 - `GET /api/videos/{video_id}/detections`
+- `GET /api/videos/{video_id}/transcript`
+- `GET /api/jobs/{job_id}`
+- `GET /api/jobs/{job_id}/metrics`
+- `POST /api/jobs/{job_id}/cancel`
+- `POST /api/videos/{video_id}/reprocess`
 - `POST /api/videos/{video_id}/zones`
 - `GET /api/videos/{video_id}/zones`
 - `DELETE /api/zones/{zone_id}`
-- `POST /api/admin/cleanup/run`
 - `GET /api/admin/storage/report`
+- `POST /api/admin/cleanup/run`
 
-## Sampling Profiles
+## Configuration
+
+Sampling profiles:
 
 - `LOW`: 1 frame per second
 - `MEDIUM`: 2 frames per second
@@ -100,11 +121,16 @@ docker compose up --build
 
 Default profile: `MEDIUM`
 
-## Detection Strategy
+Speech transcription:
 
-Motion detection and a lightweight OpenCV object/person fallback work without extra model files. This keeps the demo self-contained.
+```env
+ENABLE_TRANSCRIPTION=true
+WHISPER_MODEL_SIZE=tiny
+WHISPER_DEVICE=cpu
+WHISPER_COMPUTE_TYPE=int8
+```
 
-To enable stronger object/person inference, mount or copy an OpenCV-compatible YOLO/ONNX model and configure:
+Optional YOLO/OpenCV DNN inference:
 
 ```env
 YOLO_MODEL_PATH=/app/models/yolo.onnx
@@ -112,7 +138,7 @@ YOLO_LABELS_PATH=/app/models/coco.names
 YOLO_CONFIDENCE_THRESHOLD=0.45
 ```
 
-If no model is configured, the worker gracefully continues with motion detection, built-in object/person fallback detection, events, snapshots, and metrics.
+If no YOLO model is configured, the worker continues with OpenCV motion detection, built-in object/person fallback detection, audio analysis, speech transcription, snapshots, and metrics.
 
 ## Event Types
 
@@ -123,31 +149,23 @@ If no model is configured, the worker gracefully continues with motion detection
 - `ZONE_ENTERED`
 - `ZONE_EXITED`
 - `HIGH_ACTIVITY_WINDOW`
+- `AUDIO_ACTIVITY_STARTED`
+- `AUDIO_ACTIVITY_ENDED`
+- `LOUD_AUDIO_PEAK`
+- `AUDIO_SILENCE_DETECTED`
+- `SPEECH_TRANSCRIBED`
 
 ## Storage Management
 
-Storage Management: automatic cleanup of temporary artifacts and old processed snapshots.
+The platform includes scheduled and manual cleanup flows for temporary artifacts and snapshots. The dashboard can refresh storage usage, run cleanup, and keep uploaded videos, snapshots, temp files, and total artifact usage visible from the same operator view.
 
-The platform includes:
+## Scope
 
-- Scheduled Celery cleanup task
-- Manual cleanup endpoint
-- UI cleanup action
-- Storage report for uploads, snapshots, temp files, and total usage
-- Job-level temp frame cleanup after successful processing
-- Orphan snapshot cleanup when files are no longer referenced by timeline events
-
-## Screenshots
-
-- [Dashboard Preview](docs/screenshots/dashboard-preview.svg)
-- [Timeline Preview](docs/screenshots/timeline-preview.svg)
-
-## Not In Scope
-
-- Live webcam stream
-- WebRTC
-- WebSocket-based realtime result feed
-- Multi-camera distributed processing
-- Custom model training
-- Face recognition
-- Identity tracking
+- Uploaded MP4 analysis
+- Background processing
+- Visual detection
+- Audio activity analysis
+- Speech-to-text transcript extraction
+- Timeline review
+- Snapshot review
+- Zone and storage management
