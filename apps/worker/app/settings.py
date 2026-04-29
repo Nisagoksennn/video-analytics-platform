@@ -21,6 +21,10 @@ class Settings(BaseSettings):
     enable_builtin_object_detector: bool = True
     high_activity_min_events: int = 6
     high_activity_window_seconds: int = 5
+    enable_transcription: bool = True
+    transcription_model_size: str = "tiny"
+    transcription_device: str = "cpu"
+    transcription_compute_type: str = "int8"
 
 
 @lru_cache

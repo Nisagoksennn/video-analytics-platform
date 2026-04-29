@@ -52,3 +52,17 @@ class ProcessingMetric(Base):
     processing_duration_seconds: Mapped[Optional[float]] = mapped_column(Numeric(12, 3))
     storage_bytes_created: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class TranscriptSegment(Base):
+    __tablename__ = "transcript_segments"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    video_id: Mapped[int] = mapped_column(ForeignKey("videos.id", ondelete="CASCADE"), nullable=False)
+    job_id: Mapped[int] = mapped_column(ForeignKey("video_jobs.id", ondelete="CASCADE"), nullable=False)
+    start_seconds: Mapped[float] = mapped_column(Numeric(12, 3), nullable=False)
+    end_seconds: Mapped[float] = mapped_column(Numeric(12, 3), nullable=False)
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    language: Mapped[Optional[str]] = mapped_column(Text)
+    confidence: Mapped[Optional[float]] = mapped_column(Numeric(6, 5))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

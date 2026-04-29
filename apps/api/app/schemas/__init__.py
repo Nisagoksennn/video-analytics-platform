@@ -1,5 +1,6 @@
 from app.schemas.analytics import (
     ProcessingMetricResponse,
+    TranscriptSegmentResponse,
     VideoDetectionResponse,
     VideoEventResponse,
 )
@@ -12,6 +13,7 @@ __all__ = [
     "ProcessingMetricResponse",
     "StorageReportResponse",
     "StorageSectionReport",
+    "TranscriptSegmentResponse",
     "VideoDetectionResponse",
     "VideoEventResponse",
     "VideoJobResponse",

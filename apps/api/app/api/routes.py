@@ -1,15 +1,16 @@
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
-from sqlalchemy import desc, select
+from sqlalchemy import desc, select, text
 from sqlalchemy.orm import Session
 
 from app.core.settings import get_settings
 from app.core.celery_client import celery_app
 from app.core.database import get_db
-from app.models import ProcessingMetric, Video, VideoDetection, VideoEvent, VideoJob, Zone
+from app.models import ProcessingMetric, TranscriptSegment, Video, VideoDetection, VideoEvent, VideoJob, Zone
 from app.schemas import (
     CleanupResponse,
     ProcessingMetricResponse,
     StorageReportResponse,
+    TranscriptSegmentResponse,
     VideoDetectionResponse,
     VideoEventResponse,
     VideoJobResponse,
@@ -134,8 +135,10 @@ def reprocess_video(video_id: int, db: Session = Depends(get_db)) -> VideoUpload
     if video is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Video not found.")
 
+    ensure_transcript_schema(db)
     db.query(VideoEvent).filter(VideoEvent.video_id == video_id).delete(synchronize_session=False)
     db.query(VideoDetection).filter(VideoDetection.video_id == video_id).delete(synchronize_session=False)
+    db.query(TranscriptSegment).filter(TranscriptSegment.video_id == video_id).delete(synchronize_session=False)
     old_job_ids = [row[0] for row in db.query(VideoJob.id).filter(VideoJob.video_id == video_id).all()]
     if old_job_ids:
         db.query(ProcessingMetric).filter(ProcessingMetric.job_id.in_(old_job_ids)).delete(synchronize_session=False)
@@ -186,6 +189,18 @@ def list_video_events(video_id: int, db: Session = Depends(get_db)) -> list[Vide
             select(VideoEvent)
             .where(VideoEvent.video_id == video_id)
             .order_by(VideoEvent.timestamp_seconds)
+        ).all()
+    )
+
+
+@router.get("/api/videos/{video_id}/transcript", response_model=list[TranscriptSegmentResponse])
+def list_video_transcript(video_id: int, db: Session = Depends(get_db)) -> list[TranscriptSegment]:
+    ensure_transcript_schema(db)
+    return list(
+        db.scalars(
+            select(TranscriptSegment)
+            .where(TranscriptSegment.video_id == video_id)
+            .order_by(TranscriptSegment.start_seconds)
         ).all()
     )
 
@@ -247,3 +262,29 @@ def run_cleanup(db: Session = Depends(get_db)) -> dict[str, int | str]:
 @router.get("/api/admin/storage/report", response_model=StorageReportResponse)
 def get_storage_report() -> dict[str, dict[str, int] | int]:
     return storage_report()
+
+
+def ensure_transcript_schema(db: Session) -> None:
+    db.execute(
+        text(
+            """
+            CREATE TABLE IF NOT EXISTS transcript_segments (
+                id BIGSERIAL PRIMARY KEY,
+                video_id BIGINT NOT NULL REFERENCES videos(id) ON DELETE CASCADE,
+                job_id BIGINT NOT NULL REFERENCES video_jobs(id) ON DELETE CASCADE,
+                start_seconds NUMERIC(12, 3) NOT NULL,
+                end_seconds NUMERIC(12, 3) NOT NULL,
+                text TEXT NOT NULL,
+                language TEXT,
+                confidence NUMERIC(6, 5),
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+            """
+        )
+    )
+    db.execute(
+        text(
+            "CREATE INDEX IF NOT EXISTS idx_transcript_segments_video_start ON transcript_segments(video_id, start_seconds)"
+        )
+    )
+    db.commit()

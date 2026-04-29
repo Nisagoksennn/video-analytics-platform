@@ -65,6 +65,17 @@ type ProcessingMetric = {
   storage_bytes_created: number;
 };
 
+type TranscriptSegment = {
+  id: number;
+  video_id: number;
+  job_id: number;
+  start_seconds: number;
+  end_seconds: number;
+  text: string;
+  language?: string | null;
+  confidence?: number | null;
+};
+
 type Zone = {
   id: number;
   video_id: number;
@@ -92,6 +103,7 @@ function App() {
   const [events, setEvents] = useState<VideoEvent[]>([]);
   const [detections, setDetections] = useState<VideoDetection[]>([]);
   const [metrics, setMetrics] = useState<ProcessingMetric[]>([]);
+  const [transcript, setTranscript] = useState<TranscriptSegment[]>([]);
   const [zones, setZones] = useState<Zone[]>([]);
   const [storageReport, setStorageReport] = useState<StorageReport | null>(null);
   const [selectedVideo, setSelectedVideo] = useState<Video | null>(null);
@@ -102,17 +114,26 @@ function App() {
   const [message, setMessage] = useState("Ready for MP4 upload.");
   const [eventTypeFilter, setEventTypeFilter] = useState("ALL");
   const [labelFilter, setLabelFilter] = useState("ALL");
+  const [detectionLabelFilter, setDetectionLabelFilter] = useState("ALL");
   const [minConfidence, setMinConfidence] = useState(0);
   const [zoneDraft, setZoneDraft] = useState({ name: "Entrance Zone", x: 0, y: 0, width: 320, height: 240 });
 
-  const eventTypes = ["ALL", ...Array.from(new Set(events.map((event) => event.event_type)))];
+  const eventTypes = ["IMPORTANT", "ALL", ...Array.from(new Set(events.map((event) => event.event_type)))];
   const labels = ["ALL", ...Array.from(new Set(events.map((event) => event.detection_label).filter(Boolean) as string[]))];
+  const detectionLabels = ["ALL", ...Array.from(new Set(detections.map((detection) => detection.label)))];
 
   const filteredEvents = events.filter((event) => {
-    const typeMatches = eventTypeFilter === "ALL" || event.event_type === eventTypeFilter;
+    const typeMatches =
+      eventTypeFilter === "ALL" ||
+      (eventTypeFilter === "IMPORTANT" && isImportantEvent(event)) ||
+      event.event_type === eventTypeFilter;
     const labelMatches = labelFilter === "ALL" || event.detection_label === labelFilter;
     const confidenceMatches = (event.confidence ?? 0) >= minConfidence;
     return typeMatches && labelMatches && confidenceMatches;
+  });
+
+  const filteredDetections = detections.filter((detection) => {
+    return detectionLabelFilter === "ALL" || detection.label === detectionLabelFilter;
   });
 
   async function refreshVideos() {
@@ -138,13 +159,20 @@ function App() {
   }
 
   async function loadVideoAnalytics(videoId: number, jobId?: number) {
-    const [eventsResponse, detectionsResponse, jobsResponse, zonesResponse] = await Promise.all([
+    const [videoResponse, eventsResponse, detectionsResponse, jobsResponse, zonesResponse, transcriptResponse] = await Promise.all([
+      fetch(`${apiBaseUrl}/api/videos/${videoId}`),
       fetch(`${apiBaseUrl}/api/videos/${videoId}/events`),
       fetch(`${apiBaseUrl}/api/videos/${videoId}/detections`),
       fetch(`${apiBaseUrl}/api/videos/${videoId}/jobs`),
-      fetch(`${apiBaseUrl}/api/videos/${videoId}/zones`)
+      fetch(`${apiBaseUrl}/api/videos/${videoId}/zones`),
+      fetch(`${apiBaseUrl}/api/videos/${videoId}/transcript`)
     ]);
 
+    if (videoResponse.ok) {
+      const video: Video = await videoResponse.json();
+      setSelectedVideo((current) => (current?.id === video.id ? video : current));
+      setVideos((current) => current.map((item) => (item.id === video.id ? video : item)));
+    }
     if (eventsResponse.ok) {
       setEvents(await eventsResponse.json());
     }
@@ -165,6 +193,9 @@ function App() {
     }
     if (zonesResponse.ok) {
       setZones(await zonesResponse.json());
+    }
+    if (transcriptResponse.ok) {
+      setTranscript(await transcriptResponse.json());
     }
   }
 
@@ -315,20 +346,41 @@ function App() {
   return (
     <main className="shell">
       <section className="hero">
-        <p className="eyebrow">Asynchronous Batch-Style Processing</p>
+        <p className="eyebrow">Async Video Intelligence</p>
         <h1>Video Analytics Platform</h1>
         <p className="lede">
-          Upload videos, inspect background job progress, and jump from generated
-          timeline events directly into playback moments.
+          Upload real MP4 footage and let the platform analyze both picture and
+          sound in the background. Motion, objects, audio activity, loud peaks,
+          snapshots, confidence scores, zones, and storage health land in one
+          clean operator view.
         </p>
       </section>
 
       <section className="status-card">
         <div>
           <span className="status-dot" />
-          Timeline UI cluster ready
+          Analysis pipeline ready
         </div>
         <p>{message}</p>
+      </section>
+
+      <section className="module-grid" aria-label="Platform highlights">
+        <article className="module-card">
+          <span>01</span>
+          <strong>Upload real MP4 footage and queue the job</strong>
+        </article>
+        <article className="module-card">
+          <span>02</span>
+          <strong>Detect motion, objects, and audio activity</strong>
+        </article>
+        <article className="module-card">
+          <span>03</span>
+          <strong>Jump from timeline events to exact moments</strong>
+        </article>
+        <article className="module-card">
+          <span>04</span>
+          <strong>Manage snapshots, zones, and storage cleanup</strong>
+        </article>
       </section>
 
       <section className="workspace">
@@ -341,17 +393,17 @@ function App() {
             onChange={(event) => setSelectedFile(event.target.files?.[0] ?? null)}
           />
           <button type="submit" disabled={isUploading}>
-            {isUploading ? "Uploading..." : "Create async job"}
+            {isUploading ? "Uploading..." : "Start analysis"}
           </button>
         </form>
 
         <article className="job-card">
-          <span>Latest job</span>
+          <span>Latest analysis job</span>
           {lastJob ? (
             <>
               <strong>{lastJob.status}</strong>
               <progress max="100" value={lastJob.progress_percentage} />
-              <p>Job #{lastJob.id} for video #{lastJob.video_id}, sampling {lastJob.sampling_profile}</p>
+              <p>Job #{lastJob.id}, video #{lastJob.video_id}; sampling profile {lastJob.sampling_profile}</p>
               <div className="inline-actions">
                 <button type="button" onClick={reprocessSelectedVideo} disabled={!selectedVideo}>
                   Reprocess video
@@ -361,12 +413,12 @@ function App() {
                   onClick={cancelLatestJob}
                   disabled={["COMPLETED", "FAILED", "CANCELLED"].includes(lastJob.status)}
                 >
-                  Cancel job
+                  Stop job
                 </button>
               </div>
             </>
           ) : (
-            <p>No job selected yet.</p>
+            <p>No analysis job selected yet.</p>
           )}
         </article>
       </section>
@@ -416,6 +468,7 @@ function App() {
               <div className="insight-grid">
                 <Metric label="Events" value={events.length} />
                 <Metric label="Detections" value={detections.length} />
+                <Metric label="Transcript" value={transcript.length} />
                 <Metric label="Frames" value={latestMetrics?.frames_processed ?? 0} />
                 <Metric label="Runtime" value={latestMetrics?.processing_duration_seconds ? `${latestMetrics.processing_duration_seconds}s` : "-"} />
               </div>
@@ -431,7 +484,7 @@ function App() {
               </div>
             </>
           ) : (
-            <p>Select or upload a video to inspect timeline events.</p>
+            <p>Select or upload a video to inspect visual and audio events.</p>
           )}
         </section>
       </section>
@@ -441,7 +494,7 @@ function App() {
           <div className="timeline-header">
             <div>
               <p className="eyebrow">Timeline</p>
-              <h2>Events and snapshots</h2>
+              <h2>Events, audio, and snapshots</h2>
             </div>
             <div className="filters">
               <select value={eventTypeFilter} onChange={(event) => setEventTypeFilter(event.target.value)}>
@@ -468,26 +521,10 @@ function App() {
             </div>
           </div>
 
-          <div className="timeline-track">
-            {filteredEvents.length === 0 ? (
-              <p>No matching events yet.</p>
-            ) : (
-              filteredEvents.map((event) => (
-                <button
-                  key={event.id}
-                  type="button"
-                  className={`event-marker ${selectedEvent?.id === event.id ? "selected" : ""}`}
-                  style={{ left: `${timelinePosition(event, selectedVideo)}%` }}
-                  onClick={() => jumpToEvent(event)}
-                  title={`${event.event_type} at ${event.timestamp_seconds}s`}
-                >
-                  <span />
-                </button>
-              ))
-            )}
-          </div>
-
           <div className="event-grid">
+            <p className="event-summary">
+              Showing all {filteredEvents.length} filtered events. Use filters to narrow the list when needed.
+            </p>
             <div className="event-list">
               {filteredEvents.map((event) => (
                 <button
@@ -526,28 +563,26 @@ function App() {
       )}
 
       {selectedVideo && (
-        <section className="detection-panel">
+        <section className="transcript-panel">
           <div>
-            <p className="eyebrow">Detections</p>
-            <h2>Frame-level detection list</h2>
+            <p className="eyebrow">Speech transcript</p>
+            <h2>Subtitle-style transcript</h2>
           </div>
-          {detections.length === 0 ? (
-            <p>No detections yet.</p>
+          {transcript.length === 0 ? (
+            <p>No transcript yet. Upload or reprocess a video with spoken audio.</p>
           ) : (
-            <div className="detection-table">
-              <span>Time</span>
-              <span>Label</span>
-              <span>Confidence</span>
-              <span>Detector</span>
-              {detections.slice(0, 80).map((detection) => (
-                <React.Fragment key={detection.id}>
-                  <button type="button" onClick={() => seekTo(detection.timestamp_seconds)}>
-                    {detection.timestamp_seconds.toFixed(2)}s
-                  </button>
-                  <strong>{detection.label}</strong>
-                  <span>{formatConfidence(detection.confidence)}</span>
-                  <span>{detection.detector_name}</span>
-                </React.Fragment>
+            <div className="transcript-list">
+              {transcript.map((segment) => (
+                <button
+                  key={segment.id}
+                  type="button"
+                  className="transcript-row"
+                  onClick={() => seekTo(segment.start_seconds)}
+                >
+                  <span>{formatTimestamp(segment.start_seconds)} - {formatTimestamp(segment.end_seconds)}</span>
+                  <strong>{segment.text}</strong>
+                  <small>{segment.language ?? "auto"} {formatConfidence(segment.confidence)}</small>
+                </button>
               ))}
             </div>
           )}
@@ -612,6 +647,54 @@ function App() {
           </article>
         </section>
       )}
+
+      {selectedVideo && (
+        <section className="detection-panel">
+          <div className="detection-header">
+            <div>
+              <p className="eyebrow">Detections</p>
+              <h2>Frame-level detection list</h2>
+            </div>
+            <div className="detection-tabs" aria-label="Detection label filter">
+              {detectionLabels.map((label) => (
+                <button
+                  key={label}
+                  type="button"
+                  className={detectionLabelFilter === label ? "selected" : ""}
+                  onClick={() => setDetectionLabelFilter(label)}
+                >
+                  {label} <span>{countDetectionsByLabel(detections, label)}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+          {filteredDetections.length === 0 ? (
+            <p>No detections yet.</p>
+          ) : (
+            <>
+              <p className="event-summary">
+                Showing {filteredDetections.length} {detectionLabelFilter === "ALL" ? "detections" : `${detectionLabelFilter} detections`}.
+              </p>
+              <div className="detection-table">
+                <span>Time</span>
+                <span>Label</span>
+                <span>Confidence</span>
+                <span>Detector</span>
+                {filteredDetections.map((detection) => (
+                  <React.Fragment key={detection.id}>
+                    <button type="button" onClick={() => seekTo(detection.timestamp_seconds)}>
+                      {detection.timestamp_seconds.toFixed(2)}s
+                    </button>
+                    <strong>{detection.label}</strong>
+                    <span>{formatConfidence(detection.confidence)}</span>
+                    <span>{detection.detector_name}</span>
+                  </React.Fragment>
+                ))}
+              </div>
+            </>
+          )}
+        </section>
+      )}
     </main>
   );
 }
@@ -642,9 +725,23 @@ function mediaUrl(path: string) {
 function timelinePosition(event: VideoEvent, video: Video) {
   const duration = Number(video.duration_seconds ?? 0);
   if (!duration) {
-    return 0;
+    return 2;
   }
-  return Math.min(100, Math.max(0, (event.timestamp_seconds / duration) * 100));
+  return Math.min(98, Math.max(2, (event.timestamp_seconds / duration) * 100));
+}
+
+function isImportantEvent(event: VideoEvent) {
+  return [
+    "AUDIO_ACTIVITY_STARTED",
+    "AUDIO_ACTIVITY_ENDED",
+    "AUDIO_SILENCE_DETECTED",
+    "HIGH_ACTIVITY_WINDOW",
+    "LOUD_AUDIO_PEAK",
+    "MOTION_STARTED",
+    "MOTION_ENDED",
+    "ZONE_ENTERED",
+    "ZONE_EXITED"
+  ].includes(event.event_type);
 }
 
 function formatDuration(duration?: number | null) {
@@ -654,6 +751,12 @@ function formatDuration(duration?: number | null) {
   const minutes = Math.floor(duration / 60);
   const seconds = Math.round(duration % 60);
   return `${minutes}:${String(seconds).padStart(2, "0")}`;
+}
+
+function formatTimestamp(seconds: number) {
+  const minutes = Math.floor(seconds / 60);
+  const remainingSeconds = Math.floor(seconds % 60);
+  return `${minutes}:${String(remainingSeconds).padStart(2, "0")}`;
 }
 
 function formatConfidence(confidence?: number | null) {
@@ -671,6 +774,13 @@ function formatBytes(bytes: number) {
     return `${(bytes / 1024).toFixed(1)} KB`;
   }
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function countDetectionsByLabel(detections: VideoDetection[], label: string) {
+  if (label === "ALL") {
+    return detections.length;
+  }
+  return detections.filter((detection) => detection.label === label).length;
 }
 
 ReactDOM.createRoot(document.getElementById("root")!).render(

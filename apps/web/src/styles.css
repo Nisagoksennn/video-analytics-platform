@@ -1,7 +1,8 @@
 :root {
-  color: #17201b;
-  background: #f5f1e8;
+  color: #101010;
+  background: #ffffff;
   font-family: "Avenir Next", "Segoe UI", sans-serif;
+  line-height: 1.5;
 }
 
 * {
@@ -12,27 +13,25 @@ body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
-  background:
-    radial-gradient(circle at 15% 20%, rgba(247, 174, 74, 0.28), transparent 28rem),
-    radial-gradient(circle at 82% 8%, rgba(54, 109, 91, 0.22), transparent 24rem),
-    linear-gradient(135deg, #f8f2df 0%, #e8efe4 100%);
+  background: #ffffff;
 }
 
 .shell {
-  width: min(1120px, calc(100% - 32px));
+  width: min(1180px, calc(100% - 32px));
   margin: 0 auto;
-  padding: 72px 0;
+  padding: 48px 0 72px;
 }
 
 .hero {
   display: grid;
-  gap: 20px;
-  max-width: 820px;
+  gap: 18px;
+  max-width: 920px;
+  padding: 20px 0 10px;
 }
 
 .eyebrow {
   margin: 0;
-  color: #7b4a12;
+  color: #5f6368;
   font-size: 0.8rem;
   font-weight: 800;
   letter-spacing: 0.16em;
@@ -41,28 +40,29 @@ body {
 
 h1 {
   margin: 0;
-  font-size: clamp(3rem, 8vw, 6.6rem);
-  line-height: 0.88;
-  letter-spacing: -0.08em;
+  max-width: 980px;
+  font-size: clamp(2.5rem, 7vw, 5.8rem);
+  line-height: 0.98;
+  letter-spacing: 0;
 }
 
 .lede {
-  max-width: 680px;
+  max-width: 760px;
   margin: 0;
-  color: #44534a;
+  color: #3d3d3d;
   font-size: clamp(1.05rem, 2vw, 1.35rem);
-  line-height: 1.6;
+  line-height: 1.65;
 }
 
 .status-card {
   display: grid;
   gap: 10px;
-  margin: 44px 0;
+  margin: 28px 0 18px;
   padding: 24px;
-  border: 1px solid rgba(23, 32, 27, 0.12);
-  border-radius: 28px;
-  background: rgba(255, 255, 255, 0.54);
-  box-shadow: 0 24px 80px rgba(36, 55, 44, 0.12);
+  border: 1px solid #d9d9d9;
+  border-radius: 8px;
+  background: #f7f7f7;
+  box-shadow: none;
 }
 
 .status-card div {
@@ -74,21 +74,22 @@ h1 {
 
 .status-card p {
   margin: 0;
-  color: #55635a;
+  color: #4b4b4b;
 }
 
 .status-dot {
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: #1d8f62;
-  box-shadow: 0 0 0 8px rgba(29, 143, 98, 0.13);
+  background: #111111;
+  box-shadow: 0 0 0 8px rgba(17, 17, 17, 0.08);
 }
 
 .module-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
+  margin: 0 0 24px;
 }
 
 .workspace {
@@ -103,15 +104,16 @@ h1 {
 .video-list,
 .video-detail,
 .timeline-panel,
+.transcript-panel,
 .detection-panel,
 .zone-panel,
 .storage-panel {
   display: grid;
   gap: 14px;
-  padding: 24px;
-  border-radius: 28px;
-  background: rgba(255, 255, 255, 0.66);
-  border: 1px solid rgba(23, 32, 27, 0.12);
+  padding: 22px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid #d9d9d9;
 }
 
 .upload-card label,
@@ -129,23 +131,23 @@ h1 {
   font-weight: 900;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: #7b4a12;
+  color: #5f6368;
 }
 
 .upload-card input {
   width: 100%;
   padding: 14px;
-  border: 1px dashed rgba(23, 32, 27, 0.24);
-  border-radius: 18px;
-  background: rgba(255, 255, 255, 0.7);
+  border: 1px dashed #9a9a9a;
+  border-radius: 8px;
+  background: #f7f7f7;
 }
 
 button {
   border: 0;
-  border-radius: 999px;
+  border-radius: 8px;
   padding: 14px 18px;
-  background: #17201b;
-  color: #fff8e9;
+  background: #111111;
+  color: #ffffff;
   cursor: pointer;
   font: inherit;
   font-weight: 900;
@@ -158,12 +160,13 @@ button:disabled {
 
 select,
 input[type="range"] {
-  accent-color: #1d8f62;
+  accent-color: #111111;
 }
 
 .job-card strong {
   font-size: 2rem;
-  letter-spacing: -0.05em;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
 }
 
 .inline-actions {
@@ -181,11 +184,11 @@ progress {
 }
 
 progress::-webkit-progress-bar {
-  background: rgba(23, 32, 27, 0.12);
+  background: #e6e6e6;
 }
 
 progress::-webkit-progress-value {
-  background: #1d8f62;
+  background: #111111;
 }
 
 .video-list {
@@ -198,17 +201,23 @@ progress::-webkit-progress-value {
   justify-content: space-between;
   align-items: center;
   gap: 16px;
-  padding: 14px 0;
+  padding: 14px 12px;
   border: 0;
-  border-top: 1px solid rgba(23, 32, 27, 0.1);
+  border-top: 1px solid #e4e4e4;
   border-radius: 0;
   background: transparent;
-  color: #17201b;
+  color: #101010;
   text-align: left;
 }
 
+.video-row strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .video-row.selected {
-  color: #1d8f62;
+  color: #000000;
+  background: #f2f2f2;
 }
 
 .analytics-layout {
@@ -226,10 +235,18 @@ progress::-webkit-progress-value {
   gap: 18px;
 }
 
+.detail-header > div:first-child,
+.timeline-header > div:first-child {
+  min-width: 0;
+}
+
 .detail-header h2,
 .timeline-header h2 {
-  font-size: clamp(1.6rem, 3vw, 2.8rem);
-  letter-spacing: -0.06em;
+  margin: 4px 0 0;
+  font-size: clamp(1.45rem, 2.6vw, 2.35rem);
+  line-height: 1.15;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
 }
 
 .metric-pills,
@@ -244,10 +261,11 @@ progress::-webkit-progress-value {
 .filters select,
 .filters label {
   border: 1px solid rgba(23, 32, 27, 0.12);
-  border-radius: 999px;
+  border: 1px solid #d9d9d9;
+  border-radius: 8px;
   padding: 10px 12px;
-  background: rgba(255, 255, 255, 0.68);
-  color: #44534a;
+  background: #ffffff;
+  color: #303030;
   font: inherit;
   font-size: 0.88rem;
   font-weight: 800;
@@ -257,19 +275,20 @@ progress::-webkit-progress-value {
   display: flex;
   align-items: center;
   gap: 10px;
+  white-space: nowrap;
 }
 
 .player {
   width: 100%;
-  min-height: 320px;
-  border-radius: 28px;
-  background: #17201b;
-  box-shadow: 0 24px 80px rgba(36, 55, 44, 0.14);
+  min-height: 300px;
+  border-radius: 8px;
+  background: #111111;
+  box-shadow: none;
 }
 
 .insight-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   gap: 12px;
 }
 
@@ -277,12 +296,13 @@ progress::-webkit-progress-value {
   display: grid;
   gap: 6px;
   padding: 16px;
-  border-radius: 20px;
-  background: rgba(23, 32, 27, 0.07);
+  border-radius: 8px;
+  background: #f3f3f3;
+  min-width: 0;
 }
 
 .metric-card span {
-  color: #69776d;
+  color: #666666;
   font-size: 0.78rem;
   font-weight: 900;
   text-transform: uppercase;
@@ -290,71 +310,40 @@ progress::-webkit-progress-value {
 
 .metric-card strong {
   font-size: 1.5rem;
-  letter-spacing: -0.05em;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
 }
 
 .job-history {
   display: grid;
   gap: 8px;
   padding: 16px;
-  border-radius: 20px;
-  background: rgba(23, 32, 27, 0.06);
+  border-radius: 8px;
+  background: #f5f5f5;
 }
 
 .job-history article {
   display: flex;
   justify-content: space-between;
   gap: 12px;
+  align-items: center;
 }
 
 .timeline-panel {
   margin: 28px 0;
 }
 
-.timeline-track {
-  position: relative;
-  min-height: 74px;
-  margin-top: 8px;
-  border-radius: 999px;
-  background:
-    linear-gradient(90deg, rgba(29, 143, 98, 0.2), rgba(247, 174, 74, 0.32)),
-    rgba(23, 32, 27, 0.08);
-  overflow: hidden;
-}
-
-.timeline-track > p {
-  margin: 26px;
-}
-
-.event-marker {
-  position: absolute;
-  top: 50%;
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  transform: translate(-50%, -50%);
-  border: 3px solid #fff8e9;
-  background: #17201b;
-  box-shadow: 0 10px 24px rgba(23, 32, 27, 0.22);
-}
-
-.event-marker span {
-  display: block;
-  width: 10px;
-  height: 10px;
-  margin: auto;
-  border-radius: 50%;
-  background: #f7ae4a;
-}
-
-.event-marker.selected {
-  background: #1d8f62;
-}
-
 .event-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(280px, 0.75fr);
   gap: 18px;
+}
+
+.event-summary {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: #666666;
+  font-weight: 800;
 }
 
 .event-list {
@@ -370,15 +359,15 @@ progress::-webkit-progress-value {
   gap: 6px;
   width: 100%;
   padding: 16px;
-  border: 1px solid rgba(23, 32, 27, 0.1);
-  border-radius: 20px;
-  background: rgba(255, 255, 255, 0.56);
-  color: #17201b;
+  border: 1px solid #dddddd;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #101010;
   text-align: left;
 }
 
 .event-card.selected {
-  outline: 3px solid rgba(29, 143, 98, 0.24);
+  outline: 3px solid #cfcfcf;
 }
 
 .event-card strong {
@@ -387,7 +376,7 @@ progress::-webkit-progress-value {
 
 .event-card span,
 .event-card small {
-  color: #59685f;
+  color: #666666;
 }
 
 .snapshot-card {
@@ -395,25 +384,25 @@ progress::-webkit-progress-value {
   gap: 14px;
   align-content: start;
   padding: 18px;
-  border-radius: 24px;
-  background: #17201b;
-  color: #fff8e9;
+  border-radius: 8px;
+  background: #111111;
+  color: #ffffff;
 }
 
 .snapshot-card img,
 .snapshot-empty {
   width: 100%;
   min-height: 220px;
-  border-radius: 18px;
+  border-radius: 8px;
   object-fit: cover;
-  background: rgba(255, 248, 233, 0.08);
+  background: #2d2d2d;
 }
 
 .snapshot-empty {
   display: grid;
   place-items: center;
   padding: 20px;
-  color: rgba(255, 248, 233, 0.7);
+  color: #d8d8d8;
   text-align: center;
 }
 
@@ -425,7 +414,7 @@ progress::-webkit-progress-value {
 }
 
 .snapshot-card dt {
-  color: rgba(255, 248, 233, 0.58);
+  color: #bdbdbd;
 }
 
 .snapshot-card dd {
@@ -433,37 +422,114 @@ progress::-webkit-progress-value {
   font-weight: 800;
 }
 
+.transcript-panel {
+  margin: 28px 0;
+}
+
+.transcript-panel h2 {
+  margin: 0;
+  font-size: clamp(1.4rem, 2.6vw, 2.2rem);
+  line-height: 1.2;
+  letter-spacing: 0;
+}
+
+.transcript-list {
+  display: grid;
+  gap: 10px;
+  max-height: 360px;
+  overflow: auto;
+  padding-right: 6px;
+}
+
+.transcript-row {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: start;
+  width: 100%;
+  padding: 14px;
+  border: 1px solid #dddddd;
+  background: #ffffff;
+  color: #101010;
+  text-align: left;
+}
+
+.transcript-row span,
+.transcript-row small {
+  color: #666666;
+  font-weight: 800;
+}
+
+.transcript-row strong {
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
 .detection-panel {
   margin: 28px 0;
 }
 
+.detection-header {
+  display: grid;
+  gap: 14px;
+}
+
 .detection-panel h2 {
   margin: 0;
-  font-size: clamp(1.5rem, 3vw, 2.4rem);
-  letter-spacing: -0.06em;
+  font-size: clamp(1.4rem, 2.6vw, 2.2rem);
+  line-height: 1.2;
+  letter-spacing: 0;
+}
+
+.detection-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.detection-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid #d9d9d9;
+  background: #ffffff;
+  color: #101010;
+}
+
+.detection-tabs button.selected {
+  background: #111111;
+  color: #ffffff;
+}
+
+.detection-tabs span {
+  color: inherit;
+  opacity: 0.72;
 }
 
 .detection-table {
   display: grid;
-  grid-template-columns: 120px 1fr 120px minmax(180px, 1fr);
+  grid-template-columns: minmax(90px, 0.7fr) minmax(120px, 1fr) minmax(110px, 0.8fr) minmax(150px, 1.2fr);
   gap: 1px;
   overflow: hidden;
-  border-radius: 20px;
-  background: rgba(23, 32, 27, 0.12);
+  border-radius: 8px;
+  background: #d9d9d9;
 }
 
 .detection-table > * {
   margin: 0;
   padding: 12px;
   border-radius: 0;
-  background: rgba(255, 255, 255, 0.74);
-  color: #17201b;
+  background: #ffffff;
+  color: #101010;
   text-align: left;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .detection-table > span:nth-child(-n + 4) {
   font-weight: 900;
-  color: #7b4a12;
+  color: #5f6368;
   text-transform: uppercase;
 }
 
@@ -477,22 +543,23 @@ progress::-webkit-progress-value {
 .zone-panel h2,
 .storage-panel h2 {
   margin: 0;
-  font-size: clamp(1.5rem, 3vw, 2.4rem);
-  letter-spacing: -0.06em;
+  font-size: clamp(1.4rem, 2.6vw, 2.2rem);
+  line-height: 1.2;
+  letter-spacing: 0;
 }
 
 .zone-form {
   display: grid;
-  grid-template-columns: 1.4fr repeat(4, minmax(70px, 0.7fr)) auto;
+  grid-template-columns: minmax(160px, 1.4fr) repeat(4, minmax(72px, 0.7fr)) auto;
   gap: 10px;
 }
 
 .zone-form input {
   min-width: 0;
   padding: 12px;
-  border: 1px solid rgba(23, 32, 27, 0.14);
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid #d4d4d4;
+  border-radius: 8px;
+  background: #ffffff;
   font: inherit;
 }
 
@@ -507,12 +574,12 @@ progress::-webkit-progress-value {
   gap: 12px;
   align-items: center;
   padding: 14px;
-  border-radius: 18px;
-  background: rgba(23, 32, 27, 0.07);
+  border-radius: 8px;
+  background: #f3f3f3;
 }
 
 .zone-row span {
-  color: #59685f;
+  color: #666666;
 }
 
 .zone-row button,
@@ -533,31 +600,66 @@ progress::-webkit-progress-value {
 }
 
 .module-card {
-  min-height: 120px;
-  padding: 20px;
-  border-radius: 24px;
-  background: #17201b;
-  color: #fff8e9;
-  display: flex;
-  align-items: flex-end;
-  font-size: 1.1rem;
-  font-weight: 800;
+  min-height: 132px;
+  padding: 18px;
+  border-radius: 8px;
+  background: #111111;
+  color: #ffffff;
+  display: grid;
+  align-content: space-between;
+  gap: 16px;
 }
 
-@media (max-width: 640px) {
-  .shell {
-    padding: 48px 0;
-  }
+.module-card span {
+  color: #c9c9c9;
+  font-size: 0.82rem;
+  font-weight: 900;
+}
 
-  .module-card {
-    min-height: 92px;
-  }
+.module-card strong {
+  font-size: clamp(0.98rem, 1.8vw, 1.12rem);
+  line-height: 1.35;
+  font-weight: 900;
+  overflow-wrap: anywhere;
+}
 
+@media (max-width: 920px) {
+  .module-grid,
   .workspace,
   .analytics-layout,
   .event-grid,
   .ops-grid {
     grid-template-columns: 1fr;
+  }
+
+  .detail-header,
+  .timeline-header {
+    display: grid;
+  }
+
+  .metric-pills,
+  .filters {
+    justify-content: flex-start;
+  }
+
+  .zone-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .zone-form input:first-child,
+  .zone-form button {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 640px) {
+  .shell {
+    width: min(100% - 20px, 1180px);
+    padding: 32px 0 48px;
+  }
+
+  .module-card {
+    min-height: 108px;
   }
 
   .zone-form,
@@ -567,12 +669,24 @@ progress::-webkit-progress-value {
     grid-template-columns: 1fr;
   }
 
-  .detail-header,
-  .timeline-header {
-    display: grid;
-  }
-
   .insight-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .upload-card,
+  .job-card,
+  .video-list,
+  .video-detail,
+  .timeline-panel,
+  .transcript-panel,
+  .detection-panel,
+  .zone-panel,
+  .storage-panel,
+  .status-card {
+    padding: 16px;
+  }
+
+  .transcript-row {
+    grid-template-columns: 1fr;
   }
 }

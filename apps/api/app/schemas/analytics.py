@@ -47,3 +47,17 @@ class ProcessingMetricResponse(BaseModel):
     processing_duration_seconds: float | None = None
     storage_bytes_created: int
     created_at: datetime
+
+
+class TranscriptSegmentResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    video_id: int
+    job_id: int
+    start_seconds: float
+    end_seconds: float
+    text: str
+    language: str | None = None
+    confidence: float | None = None
+    created_at: datetime

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import shutil
+import subprocess
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -43,6 +44,23 @@ class Zone:
     id: int
     name: str
     shape: dict[str, int | str]
+
+
+@dataclass
+class AudioEvent:
+    timestamp_seconds: float
+    event_type: str
+    confidence: float
+    label: str
+
+
+@dataclass
+class TranscriptSegment:
+    start_seconds: float
+    end_seconds: float
+    text: str
+    language: str | None
+    confidence: float | None
 
 
 class MotionDetector:
@@ -202,6 +220,7 @@ class BuiltInObjectDetector:
 
 def process_video_job(db: Session, job_id: int) -> PipelineMetrics:
     settings = get_settings()
+    _ensure_transcript_schema(db)
     started = time.monotonic()
     video_row = db.execute(
         text(
@@ -275,6 +294,7 @@ def process_video_job(db: Session, job_id: int) -> PipelineMetrics:
 
     frame_index = 0
     last_progress = 5
+    audio_event_payloads = _analyze_audio_track(video_path, duration_seconds)
     while True:
         success, frame = capture.read()
         if not success:
@@ -409,6 +429,78 @@ def process_video_job(db: Session, job_id: int) -> PipelineMetrics:
         frame_index += 1
 
     capture.release()
+
+    for audio_event in audio_event_payloads:
+        db.execute(
+            text(
+                """
+                INSERT INTO video_events (
+                    video_id, job_id, timestamp_seconds, frame_index, event_type,
+                    confidence, detection_label, bounding_box_json, zone_id, snapshot_path
+                )
+                VALUES (
+                    :video_id, :job_id, :timestamp_seconds, 0, :event_type,
+                    :confidence, :detection_label, NULL, NULL, NULL
+                )
+                """
+            ),
+            {
+                "video_id": video_id,
+                "job_id": job_id,
+                "timestamp_seconds": audio_event.timestamp_seconds,
+                "event_type": audio_event.event_type,
+                "confidence": audio_event.confidence,
+                "detection_label": audio_event.label,
+            },
+        )
+        metrics.events_count += 1
+
+    if settings.enable_transcription:
+        transcript_segments = _transcribe_audio_track(video_path, settings)
+        for segment in transcript_segments:
+            db.execute(
+                text(
+                    """
+                    INSERT INTO transcript_segments (
+                        video_id, job_id, start_seconds, end_seconds, text, language, confidence
+                    )
+                    VALUES (
+                        :video_id, :job_id, :start_seconds, :end_seconds, :text, :language, :confidence
+                    )
+                    """
+                ),
+                {
+                    "video_id": video_id,
+                    "job_id": job_id,
+                    "start_seconds": segment.start_seconds,
+                    "end_seconds": segment.end_seconds,
+                    "text": segment.text,
+                    "language": segment.language,
+                    "confidence": segment.confidence,
+                },
+            )
+            db.execute(
+                text(
+                    """
+                    INSERT INTO video_events (
+                        video_id, job_id, timestamp_seconds, frame_index, event_type,
+                        confidence, detection_label, bounding_box_json, zone_id, snapshot_path
+                    )
+                    VALUES (
+                        :video_id, :job_id, :timestamp_seconds, 0, 'SPEECH_TRANSCRIBED',
+                        :confidence, 'speech', NULL, NULL, NULL
+                    )
+                    """
+                ),
+                {
+                    "video_id": video_id,
+                    "job_id": job_id,
+                    "timestamp_seconds": segment.start_seconds,
+                    "confidence": segment.confidence,
+                },
+            )
+            metrics.events_count += 1
+
     metrics.processing_duration_seconds = round(time.monotonic() - started, 3)
 
     db.execute(
@@ -482,6 +574,175 @@ def _job_cancelled(db: Session, job_id: int) -> bool:
         {"job_id": job_id},
     ).scalar_one_or_none()
     return status == "CANCELLED"
+
+
+def _analyze_audio_track(video_path: str, duration_seconds: float | None) -> list[AudioEvent]:
+    sample_rate = 16_000
+    window_seconds = 0.5
+    command = [
+        "ffmpeg",
+        "-v",
+        "error",
+        "-i",
+        video_path,
+        "-vn",
+        "-ac",
+        "1",
+        "-ar",
+        str(sample_rate),
+        "-f",
+        "s16le",
+        "pipe:1",
+    ]
+
+    try:
+        result = subprocess.run(command, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)
+    except (FileNotFoundError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
+        return []
+
+    if not result.stdout:
+        return []
+
+    audio = np.frombuffer(result.stdout, dtype=np.int16).astype(np.float32)
+    if audio.size == 0:
+        return []
+
+    audio /= 32768.0
+    window_size = int(sample_rate * window_seconds)
+    if window_size <= 0:
+        return []
+
+    rms_values: list[float] = []
+    for start in range(0, audio.size, window_size):
+        window = audio[start : start + window_size]
+        if window.size == 0:
+            continue
+        rms_values.append(float(np.sqrt(np.mean(np.square(window)))))
+
+    if not rms_values:
+        return []
+
+    max_rms = max(rms_values)
+    if max_rms < 0.003:
+        return [AudioEvent(timestamp_seconds=0.0, event_type="AUDIO_SILENCE_DETECTED", confidence=0.9, label="silence")]
+
+    loud_threshold = max(0.08, max_rms * 0.72)
+    voice_threshold = max(0.018, max_rms * 0.22)
+    events: list[AudioEvent] = []
+    active_audio = False
+    last_peak_second = -10.0
+
+    for index, rms in enumerate(rms_values):
+        timestamp = round(index * window_seconds, 3)
+        confidence = min(rms / max(loud_threshold, 0.001), 1.0)
+
+        if rms >= voice_threshold and not active_audio:
+            events.append(
+                AudioEvent(
+                    timestamp_seconds=timestamp,
+                    event_type="AUDIO_ACTIVITY_STARTED",
+                    confidence=max(confidence, 0.55),
+                    label="audio",
+                )
+            )
+            active_audio = True
+        elif rms < voice_threshold * 0.55 and active_audio:
+            events.append(
+                AudioEvent(
+                    timestamp_seconds=timestamp,
+                    event_type="AUDIO_ACTIVITY_ENDED",
+                    confidence=0.65,
+                    label="audio",
+                )
+            )
+            active_audio = False
+
+        if rms >= loud_threshold and timestamp - last_peak_second >= 2.0:
+            events.append(
+                AudioEvent(
+                    timestamp_seconds=timestamp,
+                    event_type="LOUD_AUDIO_PEAK",
+                    confidence=confidence,
+                    label="loud_audio",
+                )
+            )
+            last_peak_second = timestamp
+
+    if active_audio and duration_seconds is not None:
+        events.append(
+            AudioEvent(
+                timestamp_seconds=round(float(duration_seconds), 3),
+                event_type="AUDIO_ACTIVITY_ENDED",
+                confidence=0.65,
+                label="audio",
+            )
+        )
+
+    return events[:120]
+
+
+def _transcribe_audio_track(video_path: str, settings) -> list[TranscriptSegment]:
+    try:
+        from faster_whisper import WhisperModel
+    except ImportError:
+        return []
+
+    try:
+        model = WhisperModel(
+            settings.transcription_model_size,
+            device=settings.transcription_device,
+            compute_type=settings.transcription_compute_type,
+        )
+        segments, info = model.transcribe(video_path, vad_filter=True)
+    except Exception:
+        return []
+
+    language = getattr(info, "language", None)
+    transcript_segments: list[TranscriptSegment] = []
+    for segment in segments:
+        text_value = segment.text.strip()
+        if not text_value:
+            continue
+        avg_logprob = getattr(segment, "avg_logprob", None)
+        confidence = None
+        if avg_logprob is not None:
+            confidence = max(0.0, min(1.0, (float(avg_logprob) + 1.5) / 1.5))
+        transcript_segments.append(
+            TranscriptSegment(
+                start_seconds=round(float(segment.start), 3),
+                end_seconds=round(float(segment.end), 3),
+                text=text_value,
+                language=language,
+                confidence=confidence,
+            )
+        )
+    return transcript_segments[:300]
+
+
+def _ensure_transcript_schema(db: Session) -> None:
+    db.execute(
+        text(
+            """
+            CREATE TABLE IF NOT EXISTS transcript_segments (
+                id BIGSERIAL PRIMARY KEY,
+                video_id BIGINT NOT NULL REFERENCES videos(id) ON DELETE CASCADE,
+                job_id BIGINT NOT NULL REFERENCES video_jobs(id) ON DELETE CASCADE,
+                start_seconds NUMERIC(12, 3) NOT NULL,
+                end_seconds NUMERIC(12, 3) NOT NULL,
+                text TEXT NOT NULL,
+                language TEXT,
+                confidence NUMERIC(6, 5),
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+            """
+        )
+    )
+    db.execute(
+        text(
+            "CREATE INDEX IF NOT EXISTS idx_transcript_segments_video_start ON transcript_segments(video_id, start_seconds)"
+        )
+    )
+    db.commit()
 
 
 def _json(value: dict[str, int] | None) -> str | None:

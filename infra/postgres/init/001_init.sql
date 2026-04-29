@@ -73,8 +73,20 @@ CREATE TABLE IF NOT EXISTS processing_metrics (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS transcript_segments (
+    id BIGSERIAL PRIMARY KEY,
+    video_id BIGINT NOT NULL REFERENCES videos(id) ON DELETE CASCADE,
+    job_id BIGINT NOT NULL REFERENCES video_jobs(id) ON DELETE CASCADE,
+    start_seconds NUMERIC(12, 3) NOT NULL,
+    end_seconds NUMERIC(12, 3) NOT NULL,
+    text TEXT NOT NULL,
+    language TEXT,
+    confidence NUMERIC(6, 5),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE INDEX IF NOT EXISTS idx_video_jobs_video_id ON video_jobs(video_id);
 CREATE INDEX IF NOT EXISTS idx_video_jobs_status ON video_jobs(status);
 CREATE INDEX IF NOT EXISTS idx_video_events_video_timestamp ON video_events(video_id, timestamp_seconds);
 CREATE INDEX IF NOT EXISTS idx_video_detections_video_timestamp ON video_detections(video_id, timestamp_seconds);
-
+CREATE INDEX IF NOT EXISTS idx_transcript_segments_video_start ON transcript_segments(video_id, start_seconds);
