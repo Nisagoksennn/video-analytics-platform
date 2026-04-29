@@ -4,6 +4,11 @@ An asynchronous video intelligence platform for real MP4 footage. The app upload
 
 The platform is built for uploaded-video analysis, not realtime webcam streaming.
 
+## Projeyi Yapanlar
+
+- Ismail Taner Erdogan
+- Nisa Goksen
+
 ## Features
 
 - Upload MP4 videos and queue background analysis jobs
