@@ -1,0 +1,7 @@
+celery==5.4.0
+redis==5.2.1
+SQLAlchemy==2.0.36
+psycopg[binary]==3.2.3
+opencv-python-headless==4.10.0.84
+pydantic-settings==2.7.0
+
